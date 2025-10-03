@@ -1,0 +1,251 @@
+/* historyweb.net - Single-file React app (src/App.jsx)
+
+Features:
+
+Homepage + navigation
+
+".io Games" section with a simple single-player canvas Dot.IO-style game (avoid requiring multiplayer backend)
+
+"Royal Rivals" — an off-brand, single-player, lane-based card deploy game inspired by Clash Royale but original (no trademarks or assets)
+
+Responsive, Tailwind-based UI
+
+
+How to use:
+
+1. Create a React app (Vite or CRA). Example with Vite: npm create vite@latest historyweb --template react cd historyweb npm install
+
+
+2. Add Tailwind CSS following Tailwind docs for Create React App / Vite (simple setup). Or if you already have Tailwind, you're good.
+
+
+3. Replace src/App.jsx with this file's contents. Ensure index.css imports Tailwind base/components/utilities.
+
+
+4. Run: npm run dev or npm start
+
+
+
+Notes:
+
+This is a single-file demo. For production you'd split components, assets, and add server-side multiplayer.
+
+All game logic is intentionally simplified for clarity and to avoid copying proprietary mechanics. */
+
+
+import React, { useState, useRef, useEffect } from "react";
+
+export default function App() { const [route, setRoute] = useState("home"); return ( <div className="min-h-screen bg-gradient-to-b from-slate-900 to-slate-800 text-slate-100"> <header className="max-w-5xl mx-auto p-4 flex items-center justify-between"> <div> <h1 className="text-2xl font-bold">historyweb.net</h1> <p className="text-sm text-slate-300">Classic .io vibes — indie games & off-brand arena</p> </div> <nav className="space-x-3"> <button onClick={() => setRoute("home")} className={navBtnClass(route==="home")}> Home </button> <button onClick={() => setRoute("io")} className={navBtnClass(route==="io")}>.io Games</button> <button onClick={() => setRoute("royal")} className={navBtnClass(route==="royal")}>Royal Rivals</button> </nav> </header>
+
+<main className="max-w-5xl mx-auto p-4">
+    {route === "home" && <Home setRoute={setRoute} />}
+    {route === "io" && <DotIOGame />}
+    {route === "royal" && <RoyalRivals />}
+  </main>
+
+  <footer className="max-w-5xl mx-auto p-4 text-sm text-slate-400">
+    <div className="flex justify-between">
+      <div>Made with ❤️ — historyweb.net (demo)</div>
+      <div>Local demo only — no multiplayer backend included</div>
+    </div>
+  </footer>
+</div>
+
+); }
+
+function navBtnClass(active){ return px-3 py-1 rounded-md text-sm ${active? 'bg-slate-700':'hover:bg-slate-700/40'}; }
+
+function Home({ setRoute }){ return ( <section className="bg-slate-900/40 p-6 rounded-lg shadow-lg"> <h2 className="text-xl font-semibold mb-2">Welcome to historyweb.net</h2> <p className="text-slate-300 mb-4">A tiny playground of HTML5 games inspired by the classic .io scene. Everything here is original and free to modify.</p>
+
+<div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+    <Card title=".io Demo: Dot Arena" desc="A simple single-player arena where you collect orbs and avoid hazards. Press PLAY to try." onClick={()=>setRoute('io')} />
+    <Card title="Royal Rivals" desc="Off-brand arena card duel. Deploy units on lanes to destroy the enemy tower. Single-player vs simple AI." onClick={()=>setRoute('royal')} />
+  </div>
+
+  <section className="mt-6 text-slate-300">
+    <h3 className="font-semibold">Developer notes</h3>
+    <ul className="list-disc ml-5 mt-2 space-y-1">
+      <li>These demos are intentionally single-player — adding real-time multiplayer needs a server (WebSocket / WebRTC).</li>
+      <li>Feel free to fork, modify, and expand — replace placeholder art with your own.</li>
+    </ul>
+  </section>
+</section>
+
+); }
+
+function Card({title, desc, onClick}){ return ( <div className="p-4 bg-slate-800/40 rounded-md"> <h4 className="font-semibold">{title}</h4> <p className="text-slate-300 text-sm my-2">{desc}</p> <button onClick={onClick} className="mt-2 px-3 py-1 rounded bg-emerald-600/80 hover:bg-emerald-600 text-white text-sm">Play</button> </div> ); }
+
+/* ---------------- DotIO Game (single-player canvas) ---------------- */ function DotIOGame(){ const canvasRef = useRef(); const [running, setRunning] = useState(true); const [score, setScore] = useState(0); const playerRef = useRef({x:200,y:200,r:12,vx:0,vy:0}); const orbsRef = useRef([]); const hazardsRef = useRef([]);
+
+useEffect(()=>{ const canvas = canvasRef.current; const ctx = canvas.getContext('2d'); let raf; canvas.width = Math.min(800, window.innerWidth - 48); canvas.height = 480;
+
+function spawnOrb(){
+  orbsRef.current.push({x:Math.random()*canvas.width, y:Math.random()*canvas.height, r:6});
+  if(orbsRef.current.length < 20) setTimeout(spawnOrb, 800 + Math.random()*1200);
+}
+spawnOrb();
+
+function spawnHazard(){
+  hazardsRef.current.push({x:Math.random()*canvas.width, y:Math.random()*canvas.height, r:20, vx:(Math.random()-0.5)*1.2, vy:(Math.random()-0.5)*1.2});
+  setTimeout(spawnHazard, 2000 + Math.random()*3000);
+}
+spawnHazard();
+
+let last = performance.now();
+function loop(now){
+  const dt = Math.min(40, now - last) / 16.666;
+  last = now;
+
+  // simple player movement towards mouse
+  const p = playerRef.current;
+  p.x += p.vx * dt;
+  p.y += p.vy * dt;
+  p.x = clamp(p.x, p.r, canvas.width - p.r);
+  p.y = clamp(p.y, p.r, canvas.height - p.r);
+
+  // hazards
+  hazardsRef.current.forEach(h=>{
+    h.x += h.vx * dt * 1.2;
+    h.y += h.vy * dt * 1.2;
+    if(h.x < -50) h.x = canvas.width + 50;
+    if(h.x > canvas.width + 50) h.x = -50;
+    if(h.y < -50) h.y = canvas.height + 50;
+    if(h.y > canvas.height + 50) h.y = -50;
+  });
+
+  // collisions with orbs
+  orbsRef.current = orbsRef.current.filter(o=>{
+    const d = dist(p.x,p.y,o.x,o.y);
+    if(d < p.r + o.r){
+      setScore(s=>s+10);
+      // grow player slightly
+      p.r = Math.min(28, p.r + 0.8);
+      return false;
+    }
+    return true;
+  });
+
+  // collision with hazards -> reset small penalty
+  for(const h of hazardsRef.current){
+    if(dist(p.x,p.y,h.x,h.y) < p.r + h.r - 4){
+      // hit
+      setRunning(false);
+      break;
+    }
+  }
+
+  // draw
+  ctx.clearRect(0,0,canvas.width,canvas.height);
+  // background grid
+  drawGrid(ctx, canvas.width, canvas.height);
+
+  // orbs
+  orbsRef.current.forEach(o=>{
+    circle(ctx,o.x,o.y,o.r);
+    ctx.fillStyle = 'rgba(99,102,241,0.9)';
+    ctx.fill();
+  });
+
+  // hazards
+  hazardsRef.current.forEach(h=>{
+    ctx.beginPath();
+    ctx.fillStyle = 'rgba(239,68,68,0.9)';
+    ctx.arc(h.x,h.y,h.r,0,Math.PI*2);
+    ctx.fill();
+  });
+
+  // player
+  ctx.beginPath();
+  ctx.fillStyle = 'rgba(56,189,248,0.95)';
+  ctx.arc(p.x,p.y,p.r,0,Math.PI*2);
+  ctx.fill();
+
+  // score
+  ctx.fillStyle = 'rgba(255,255,255,0.9)';
+  ctx.font = '16px monospace';
+  ctx.fillText(`Score: ${score}`, 10, 20);
+
+  if(running) raf = requestAnimationFrame(loop);
+}
+
+raf = requestAnimationFrame(loop);
+return ()=>{ cancelAnimationFrame(raf); };
+
+}, [running]);
+
+useEffect(()=>{ function handleMouseMove(e){ const rect = canvasRef.current.getBoundingClientRect(); const x = e.clientX - rect.left; const y = e.clientY - rect.top; const p = playerRef.current; const dx = x - p.x; const dy = y - p.y; const mag = Math.sqrt(dxdx+dydy) || 1; p.vx = dx / mag * 2.2; p.vy = dy / mag * 2.2; } const c = canvasRef.current; c.addEventListener('mousemove', handleMouseMove); c.addEventListener('touchmove', (ev)=>{ ev.preventDefault(); const touch = ev.touches[0]; handleMouseMove({clientX: touch.clientX, clientY: touch.clientY}); }, {passive:false}); return ()=>{ c.removeEventListener('mousemove', handleMouseMove); }; }, []);
+
+function reset(){ playerRef.current = {x:200,y:200,r:12,vx:0,vy:0}; orbsRef.current = []; hazardsRef.current = []; setScore(0); setRunning(true); }
+
+return ( <section className="bg-slate-900/40 p-4 rounded-md"> <h2 className="text-lg font-semibold mb-2">Dot Arena (.io-style demo)</h2> <p className="text-slate-300 text-sm mb-3">Move your mouse/touch to steer. Collect orbs to grow. Avoid red hazards.</p> <div className="mb-3"> <button onClick={()=>setRunning(r=>!r)} className="px-3 py-1 rounded mr-2 bg-slate-700">{running? 'Pause':'Resume'}</button> <button onClick={reset} className="px-3 py-1 rounded bg-emerald-600/80">Reset</button> </div>
+
+<canvas ref={canvasRef} className="w-full rounded shadow" style={{background:'#0f172a'}} />
+  {!running && <div className="mt-3 text-amber-400">You were hit — press Reset to try again.</div>}
+</section>
+
+); }
+
+/* ---------------- Royal Rivals (off-brand Clash Royale style) -------------- */ function RoyalRivals(){ // Simplified single-player lane deploy vs AI const [playerMana,setPlayerMana] = useState(0); const [aiMana,setAiMana] = useState(0); const [units, setUnits] = useState([]); // {id,x,y,side,hp,spd} const [towers, setTowers] = useState({player:100,ai:100}); const nextId = useRef(1);
+
+useEffect(()=>{ const int = setInterval(()=>{ setPlayerMana(m=>Math.min(10,m+1)); setAiMana(m=>Math.min(10,m+1)); // AI occasionally spawns if(Math.random() < 0.37){ aiSpawn(); } }, 1000); const loop = setInterval(simTick, 120); return ()=>{ clearInterval(int); clearInterval(loop); }; }, []);
+
+function aiSpawn(){ if(aiMana >= 3){ setAiMana(m=>m-3); spawnUnit('ai'); } }
+
+function spawnUnit(side){ const id = nextId.current++; const laneY = side === 'player' ? 340 : 140; const x = side === 'player' ? 60 : 740; const dir = side === 'player' ? 1 : -1; const newUnit = {id,x,y:laneY,side,hp:12,spd:1.6*dir,atk:3}; setUnits(u=>[...u,newUnit]); }
+
+function simTick(){ setUnits(prev=>{ const unitsCopy = prev.map(u=>({...u, x: u.x + u.spd })); // simple combat: if opposite units within range, deal damage for(const a of unitsCopy){ for(const b of unitsCopy){ if(a.side!==b.side && Math.abs(a.x-b.x) < 22 && Math.abs(a.y-b.y) < 10){ b.hp -= a.atk*0.08; } } } // units reaching towers const alive = unitsCopy.filter(u=>{ if(u.side === 'player' && u.x > 760){ setTowers(t=>({...t, ai: Math.max(0,t.ai - 6)})); return false; } if(u.side === 'ai' && u.x < 40){ setTowers(t=>({...t, player: Math.max(0,t.player - 6)})); return false; } return u.hp > 0; }); return alive; }); }
+
+function playCard(){ if(playerMana >= 3){ setPlayerMana(m=>m-3); spawnUnit('player'); } }
+
+const arenaStyle = {width:800, height:480, background:'#071025'};
+
+return ( <section className="bg-slate-900/40 p-4 rounded-md"> <h2 className="text-lg font-semibold mb-2">Royal Rivals — Off-brand Arena</h2> <p className="text-slate-300 text-sm mb-3">Deploy units (cost 3 mana). Destroy the enemy tower to win. This is a simplified single-player demo vs weak AI.</p>
+
+<div className="mb-3 flex items-center gap-3">
+    <div className="px-3 py-2 bg-slate-800 rounded">Player Mana: <strong>{playerMana}</strong></div>
+    <div className="px-3 py-2 bg-slate-800 rounded">AI Mana: <strong>{aiMana}</strong></div>
+    <button onClick={playCard} className="ml-auto px-3 py-1 rounded bg-emerald-600/80">Play Card (3)</button>
+  </div>
+
+  <div className="mx-auto" style={{width:arenaStyle.width}}>
+    <div style={arenaStyle} className="rounded shadow relative overflow-hidden">
+      {/* lanes */}
+      <div style={{position:'absolute', inset:0, display:'flex', flexDirection:'column', justifyContent:'space-between'}}>
+        <div style={{height:120}} />
+        <div style={{height:120}} />
+        <div style={{height:120}} />
+      </div>
+
+      {/* towers */}
+      <div style={{position:'absolute', left:10, top:arenaStyle.height/2 - 28}}>
+        <Tower label="Player" hp={towers.player} />
+      </div>
+      <div style={{position:'absolute', right:10, top:arenaStyle.height/2 - 28}}>
+        <Tower label="AI" hp={towers.ai} />
+      </div>
+
+      {/* units */}
+      {units.map(u=> (
+        <div key={u.id} style={{position:'absolute', left:u.x-12, top:u.y-12, width:24, height:24}}>
+          <div style={{width:24,height:24,borderRadius:6, background: u.side==='player' ? '#06b6d4' : '#fb7185', display:'flex', alignItems:'center', justifyContent:'center', fontSize:10, color:'#021'}}>
+            {Math.max(0,Math.round(u.hp))}
+          </div>
+        </div>
+      ))}
+
+      {/* center guide */}
+      <div style={{position:'absolute', left:arenaStyle.width/2 - 1, top:0, bottom:0, width:2, background:'rgba(255,255,255,0.04)'}} />
+    </div>
+  </div>
+
+  <div className="mt-3 text-slate-300">
+    <strong>Win condition:</strong> Reduce enemy tower HP to 0. (Demo uses simplified numbers.)
+  </div>
+</section>
+
+); }
+
+function Tower({label, hp}){ return ( <div className="flex items-center gap-2 text-xs"> <div className="w-10 h-10 rounded bg-slate-700 flex items-center justify-center">🏰</div> <div> <div className="text-sm">{label}</div> <div className="text-slate-300">HP: {hp}</div> </div> </div> ); }
+
+/* ---------------- Utilities ---------------- / function clamp(v,a,b){ return Math.max(a, Math.min(b, v)); } function dist(x1,y1,x2,y2){ const dx=x1-x2, dy=y1-y2; return Math.sqrt(dxdx+dydy); } function circle(ctx,x,y,r){ ctx.beginPath(); ctx.arc(x,y,r,0,Math.PI2); } function drawGrid(ctx,w,h){ ctx.save(); ctx.strokeStyle = 'rgba(255,255,255,0.03)'; ctx.lineWidth = 1; for(let x=0;x<w;x+=32){ ctx.beginPath(); ctx.moveTo(x,0); ctx.lineTo(x,h); ctx.stroke(); } for(let y=0;y<h;y+=32){ ctx.beginPath(); ctx.moveTo(0,y); ctx.lineTo(w,y); ctx.stroke(); } ctx.restore(); }
+
